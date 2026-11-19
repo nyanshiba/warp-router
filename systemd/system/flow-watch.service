@@ -1,0 +1,53 @@
+[Unit]
+Description=Watch conntrack flows and post the egress IP when they finish
+Wants=network-online.target
+After=network-online.target warp-svc.service
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5s
+
+# 監視する prefix を空白区切りで指定する。
+Environment="PREFIXES=2606:4700::/32"
+Environment="POLL_INTERVAL=60"
+# フロー行がこの件数以上になったらヒットとみなす。
+Environment="FLOWS_THRESHOLD=3"
+Environment="DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/XXXXX"
+
+# conntrack -L に必要な CAP_NET_ADMIN だけを付与する。
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+
+# しきい値以上ヒット → 0 件になるまで待機 → コマンド実行、を繰り返す。
+ExecStart=/bin/bash -c ' \
+  set -euo pipefail; \
+  command -v conntrack >/dev/null 2>&1 || { echo \'conntrack not found\' >&2; exit 1; }; \
+  read -r -a prefixes <<<"$$PREFIXES"; \
+  poll=$${POLL_INTERVAL:-10}; \
+  while :; do \
+    seen=false; \
+    while :; do \
+      hit=false; \
+      for prefix in "$${prefixes[@]}"; do \
+        if ! count=$$(conntrack -L -d "$$prefix" -p tcp --status OFFLOAD 2>/dev/null | wc -l); then echo "conntrack -L failed: $$prefix" >&2; exit 1; fi; \
+        if [ "$$count" -ge "$$FLOWS_THRESHOLD" ]; then hit=true; fi; \
+      done; \
+      if [ "$$seen" = false ]; then \
+        if [ "$$hit" = true ]; then echo \'hit detected\'; seen=true; fi; \
+      elif [ "$$hit" = false ]; then \
+        echo \'all prefixes idle\'; \
+        break; \
+      fi; \
+      sleep "$$poll"; \
+    done; \
+    echo \'running commands\'; \
+    warp-cli tunnel rotate-keys; \
+    sleep 10; \
+    ip=$$(curl -sS6 https://cloudflareportal.com/cdn-cgi/trace | sed -n \'s/^ip=//p\'); \
+    printf \'{"content":"ip: `%%s`"}\' "$$ip" | curl -fsS -X POST -H \'content-type: application/json\' --data-binary @- "$$DISCORD_WEBHOOK_URL"; \
+  done \
+'
+
+[Install]
+WantedBy=multi-user.target

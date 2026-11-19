@@ -25,10 +25,14 @@ ExecStart=/bin/sh -c '\
     ip link show dev CloudflareWARP up >/dev/null 2>&1 || continue; \
     ip route replace 100.64.0.0/12 dev CloudflareWARP; \
     sysctl -qw net.ipv6.conf.all.forwarding=1; \
-    curl -s https://cloudflare.com/cdn-cgi/trace | grep ip; \
+    curl -sS6 https://cloudflareportal.com/cdn-cgi/trace | grep ip; \
     CUR=$(cat /sys/class/net/CloudflareWARP/mtu 2>/dev/null) || continue; \
     [ "$CUR" = "1300" ] || continue; \
     ip link set CloudflareWARP mtu 1304; \
+    if ! ip -4 rule show fwmark 0x100cf | grep -q "32765"; then \
+        spec="not from all fwmark 0x100cf lookup 65743"; \
+        ip rule add $$spec pref 32765 && ip rule del $$spec; \
+    fi; \
   done \
 '
 

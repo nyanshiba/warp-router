@@ -22,6 +22,9 @@ git clone https://github.com/nyanshiba/warp-router.git -o upstream --depth 1
 # to use non-HTTP protocol like Discord, Minecraft etc.
 dnf install nftables
 
+# to check the flow of traffic
+dnf install conntrack-tools
+
 # to use OSPF dynamic routing
 dnf install frr
 
@@ -75,6 +78,7 @@ systemctl enable --now warp-mtu
   - **eth0.network.d/**
       - `stable.conf` : Enable IPv6 privacy extensions to prevent tunnel address leaks.
   - **system/**
+    - `flow-watch.service`: Change the outsize IPv6 address after a specific traffic flow.
     - `mitmweb.service`: Return "204 No Content" to clients that trust the eMudhra intermediate CA.
     - `warp-mtu.service` : Optimize qdisc, increase MTU to 1340 (WireGuard) or 1304 (MASQUE) bytes, insert `nftables.conf`, and enabling IPv6 forwarding.
 - `radvd.conf` : RA RIO routing configuration for IPv6 bridge environments (e.g., FLET'S Hikari RA mode. see [nyanshiba/nat64-on-link](https://github.com/nyanshiba/nat64-on-link)).
