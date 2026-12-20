@@ -8,6 +8,13 @@ Type=oneshot
 ; rip dtaht
 ;ExecStart=/usr/sbin/tc qdisc replace dev eth0 root fq_codel
 
+; mark DSCP 0x2d on nd/mldv2/dhcpv6 (fe00::/7) so the upstream L2 ACL
+; can sort RA by DSCP. nft dscp set is blocked in unprivileged containers
+; since Linux 7.1, so rewrite the traffic class with tc pedit instead
+; (0xb4 = 0x2d << 2, retain 0xfc keeps ECN).
+ExecStart=/usr/sbin/tc qdisc replace dev eth0 clsact
+ExecStart=/usr/sbin/tc filter replace dev eth0 egress protocol ipv6 pref 1 handle 1 flower dst_ip fe00::/7 action pedit ex munge ip6 traffic_class set 0xb4 retain 0xfc
+
 ; add SNAT rules and keep IPv6 forwarding
 ExecStart=/bin/sh -c '\
   for i in $(seq 1 60); do \

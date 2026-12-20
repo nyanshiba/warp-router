@@ -56,6 +56,7 @@ systemctl enable --now warp-mtu
     [Connect client devices to Cloudflare Mesh · Cloudflare One docs](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-mesh/client-devices/#split-tunnel-configuration)
 - **sysconfig/**
   - `nftables.conf` : Add IPv6 and non-HTTP protocol (e.g. Discord ICE) support using SNAT.  
+    DSCP marking of ND/MLDv2/DHCPv6 (`fe00::/7`) is done with `tc` pedit in `warp-mtu.service`, because nftables payload mangling (`dscp set`) is rejected in unprivileged containers since Linux 7.1.  
     A DSCP value where the precedence in the IPv6 traffic class field is 5 (same as NGN SSE) and the remaining bits allow it to be distinguished from DSCP 0. Example:
     ```python
     # allow SSE (dscp 46)
